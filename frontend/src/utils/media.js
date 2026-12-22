@@ -1,4 +1,7 @@
-const DEFAULT_API_URL = 'http://localhost:8000/api/v1';
+const DEFAULT_API_URL =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('.onrender.com')
+    ? 'https://hms-backend-fm04.onrender.com/api/v1'
+    : 'http://localhost:8000/api/v1';
 
 export const DEFAULT_ROOM_PLACEHOLDER =
   'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80';

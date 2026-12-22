@@ -3,7 +3,12 @@ import axios from 'axios';
 export const TOKEN_KEY = 'hms_access_token';
 export const USER_KEY = 'hms_user';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+const DEFAULT_API_URL =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('.onrender.com')
+    ? 'https://hms-backend-fm04.onrender.com/api/v1'
+    : 'http://localhost:8000/api/v1';
+
+const API_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
 
 let unauthorizedHandler = null;
 

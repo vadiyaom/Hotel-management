@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,https://hms-frontend-fz3h.onrender.com"
 
     TAX_RATE: float = 12.0
 
@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         origins = [item.strip().rstrip("/") for item in self.CORS_ORIGINS.split(",") if item.strip()]
+        # Always allow this project's deployed Render frontend origin alongside configured origins
+        render_frontend = "https://hms-frontend-fz3h.onrender.com"
+        if render_frontend not in origins:
+            origins.append(render_frontend)
         return origins or ["http://localhost:5173"]
 
     @property
