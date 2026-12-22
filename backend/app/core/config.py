@@ -1,0 +1,72 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import List
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+UPLOADS_DIR = BACKEND_ROOT / "uploads"
+ROOM_UPLOADS_DIR = UPLOADS_DIR / "rooms"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    DATABASE_URL: str = "sqlite:///./hms.db"
+
+    SECRET_KEY: str = "change-this-to-a-strong-random-64-char-secret-in-production"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    TAX_RATE: float = 12.0
+
+    PAYMENT_PROVIDER: str = "razorpay"
+    MOCK_PAYMENTS: bool = True
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+
+    HOTEL_NAME: str = "Aurelia Grand Hotel"
+    HOTEL_ADDRESS: str = "42 MG Road, Indiranagar, Bengaluru, Karnataka 560038"
+    HOTEL_GSTIN: str = "29AABCA1234F1Z5"
+    HOTEL_EMAIL: str = "concierge@aureliagrand.in"
+    HOTEL_PHONE: str = "+91 80 4123 9900"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = (value or "sqlite:///./hms.db").strip()
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://") :]
+        return url
+
+    @field_validator("PAYMENT_PROVIDER")
+    @classmethod
+    def normalize_provider(cls, value: str) -> str:
+        val = (value or "razorpay").strip().lower()
+        return val if val in {"razorpay", "stripe", "mock"} else "razorpay"
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        origins = [item.strip().rstrip("/") for item in self.CORS_ORIGINS.split(",") if item.strip()]
+        return origins or ["http://localhost:5173"]
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.DATABASE_URL.lower().startswith("sqlite")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

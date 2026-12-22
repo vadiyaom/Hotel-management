@@ -1,0 +1,65 @@
+/plan Build a complete, end-to-end Full-Stack Hotel Management System (HMS) web application using React (Vite) for the frontend, Python FastAPI for the backend, and PostgreSQL for the database, including online payment integration (Razorpay & Stripe) and downloadable PDF invoice generation.
+
+### 1. Project Overview & User Roles
+Build a role-based Hotel Management System supporting three roles:
+1. **Admin:** Full access to dashboard analytics, room inventory, pricing, staff management, bookings, payments, PDF invoices, and reports.
+2. **Receptionist / Staff:** Manage check-ins, check-outs, walk-in reservations, room status updates (Available, Occupied, Maintenance, Cleaning), cash/offline payment recording, and guest PDF billing.
+3. **Guest:** Browse available rooms with filters, view room details, create/cancel bookings, pay online securely, view booking history, and download PDF invoices.
+
+### 2. Required Directory Structure
+Create the following clean monorepo structure:
+- `backend/`
+  - `app/main.py` (FastAPI app, CORS, global exception handlers, lifespan startup)
+  - `app/core/` (`config.py` using Pydantic Settings with DB, JWT, `PAYMENT_PROVIDER=razorpay|stripe`, `MOCK_PAYMENTS=true`, Razorpay/Stripe keys, and hotel tax/info details; `security.py`; `database.py`)
+  - `app/models/` (SQLAlchemy models: `User`, `Room`, `RoomType`, `Booking`, `Payment`, `Invoice`, `ServiceRequest`, `AuditLog`)
+  - `app/schemas/` (Pydantic v2 request/response schemas)
+  - `app/repositories/` (CRUD & query layer)
+  - `app/services/`
+    - `booking_service.py` (Overlap prevention, check-in/out state machine, automatic total calculation)
+    - `payment_service.py` (Provider-agnostic abstraction supporting **Razorpay**, **Stripe Checkout/PaymentIntent**, and **Mock Mode** for local dev)
+    - `invoice_service.py` (Clean server-side PDF invoice generator using `reportlab` returning in-memory bytes buffer with hotel header, GST/tax breakdown, line items, and payment status stamp)
+  - `app/api/v1/` (Routers: `auth`, `rooms`, `bookings`, `guests`, `payments`, `invoices`, `housekeeping`, `analytics`)
+  - `seed.py` (Idempotent seed script creating 1 Admin, 1 Receptionist, 2 Guests, 4 Room Types, 16 Rooms, sample bookings, payments, and invoices)
+  - `tests/` (Pytest suite covering auth, room filtering, booking overlap prevention, payment signature verification, checkout billing, and PDF invoice endpoint returning valid `application/pdf` bytes)
+  - `requirements.txt` & `.env.example`
+- `frontend/`
+  - `src/api/client.js` (Axios instance with JWT interceptor & auto-error handling)
+  - `src/context/AuthContext.jsx` (Persistent login, role guard, logout)
+  - `src/components/` (Navbar, Sidebar, ProtectedRoute, RoomCard, BookingModal, PaymentCheckoutButton, InvoiceDownloadButton, StatusBadge, DataTable, LoadingSpinner)
+  - `src/pages/`
+    - Public: `LandingPage`, `RoomsPage`, `RoomDetailPage`, `LoginPage`, `RegisterPage`
+    - Guest: `MyBookingsPage`, `BookingCheckoutPage` (with live payment step + instant receipt download), `PaymentResultPage`, `GuestProfilePage`
+    - Staff/Admin: `AdminDashboardPage` (KPIs + Recharts occupancy & revenue charts), `ManageRoomsPage`, `ManageBookingsPage` (check-in/out workflow), `HousekeepingPage`, `InvoicesPage` (with PDF download & payment status filter), `ManageUsersPage`
+  - `package.json`, `vite.config.js`, `.env.example`
+
+### 3. Core Database Schema & Business Rules
+1. **Prevent Double Booking (Critical):** On booking creation or update, enforce overlap validation inside a database transaction: an existing booking with status `PENDING`, `CONFIRMED`, or `CHECKED_IN` conflicts if `(existing.check_in < new.check_out) AND (existing.check_out > new.check_in)`.
+2. **Automatic Billing:** Calculate `nights = (check_out - check_in).days`, `subtotal = nights * room.price_per_night`, `tax = subtotal * tax_rate` (default 12% GST configurable via env), and `total_amount = subtotal + tax + extra_charges`.
+3. **Booking & Payment Lifecycle:**
+   - Booking starts as `PENDING`.
+   - Upon verified payment (Razorpay HMAC SHA256 signature verification or Stripe webhook signature verification) OR staff recording a cash/offline payment: Payment becomes `PAID`, Booking becomes `CONFIRMED`, and an `Invoice` record is created with a sequential number (e.g., `INV-2026-0001`).
+   - Checking in marks the room `OCCUPIED`. Checking out marks the room `CLEANING` and finalizes any extra room-service charges on the invoice.
+4. **Online Payment Integration (`payments` router):**
+   - `POST /api/v1/payments/create-order`: Creates a Razorpay Order ID (or Stripe PaymentIntent/Session) tied to a `booking_id`, returning only safe public metadata to the frontend. Never accept amount from the client—always compute from DB.
+   - `POST /api/v1/payments/verify`: Verifies Razorpay signature (`razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature`) using `hmac` + `sha256` (or Stripe webhook via `POST /api/v1/payments/webhook/stripe`).
+   - In `MOCK_PAYMENTS=true` mode, simulate the checkout modal and signature verification cleanly so the entire flow works locally without real API keys.
+5. **Downloadable PDF Invoice (`invoices` router):**
+   - `GET /api/v1/invoices/{invoice_id}/pdf`: Role-checked (only the owning Guest, Staff, or Admin can download). Streams an in-memory `reportlab` PDF with `Content-Type: application/pdf` and `Content-Disposition: attachment; filename="invoice-{invoice_number}.pdf"`.
+   - Include: Hotel name/address/GSTIN (from config), Invoice #, Date, Guest details, Room & Stay dates, itemized table (Room charges, Extra services, Subtotal, GST/Tax, Grand Total), Payment method/transaction ID, and a `PAID` / `PENDING` watermark badge.
+6. **Security:** Hash passwords securely, protect all non-public routes with JWT + role-based dependency injection (`require_role(["admin", "staff"])`), and validate all inputs with Pydantic.
+
+### 4. UI / UX Design Requirements
+- Clean, modern, responsive hospitality SaaS aesthetic (slate/neutral backgrounds, crisp white cards, subtle borders, one accent color like deep indigo or emerald).
+- Clear status badges (Green = Available/Confirmed/Paid, Blue = Occupied/Checked-In, Amber = Cleaning/Pending, Red = Maintenance/Cancelled/Failed).
+- Smooth checkout UX: booking summary card -> payment method selector (Online Razorpay/Stripe or Pay at Hotel for authorized flow) -> verified confirmation screen with a one-click **Download PDF Invoice** button.
+- Interactive KPI cards on Admin Dashboard: Occupancy Rate %, Today's Check-Ins, Today's Check-Outs, Monthly Revenue, plus a 30-day revenue trend chart and room-type occupancy breakdown chart using Recharts.
+
+### 5. Execution & Verification Workflow (Strict)
+Work in clear phases and verify each before moving forward:
+1. **Phase 1 — Backend Core:** Set up FastAPI, database models (including `Payment` and `Invoice`), `seed.py`, and JWT auth.
+2. **Phase 2 — Backend APIs, Payments & PDF:** Implement rooms, bookings (with overlap check), check-in/out, Razorpay/Stripe payment service (with mock toggle), `reportlab` PDF invoice streaming, housekeeping, and analytics endpoints. Run `pytest` to verify all flows, signature checks, and PDF byte headers (`%PDF`).
+3. **Phase 3 — Frontend Foundation:** Scaffold Vite + React + Tailwind, Axios client, AuthContext, layout shells, and public room browsing pages.
+4. **Phase 4 — Checkout, Invoices & Dashboards:** Build Guest booking + payment checkout flow, PDF blob download handling (`responseType: 'blob'`), Staff check-in/out & housekeeping boards, and Admin analytics dashboard with Recharts. Run `npm run build` to verify zero build or JSX errors.
+5. **Phase 5 — Documentation:** Write a concise `README.md` with exact Windows PowerShell setup commands for venv, PostgreSQL/`.env` (including how to switch from `MOCK_PAYMENTS=true` to live Razorpay/Stripe test keys), seeding, running both servers, and demo login credentials.
+
+Do not skip tests or leave TODO placeholders for core features. Present the implementation plan first before writing code.
