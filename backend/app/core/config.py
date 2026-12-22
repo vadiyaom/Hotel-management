@@ -45,7 +45,9 @@ class Settings(BaseSettings):
     def normalize_database_url(cls, value: str) -> str:
         url = (value or "sqlite:///./hms.db").strip()
         if url.startswith("postgres://"):
-            return "postgresql://" + url[len("postgres://") :]
+            return "postgresql+psycopg2://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg2://" + url[len("postgresql://") :]
         return url
 
     @field_validator("PAYMENT_PROVIDER")
