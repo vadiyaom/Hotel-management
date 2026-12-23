@@ -78,6 +78,7 @@ export default function App() {
             }
           >
             <Route path="bookings" element={<MyBookingsPage />} />
+            <Route path="my-bookings" element={<MyBookingsPage />} />
             <Route path="checkout/:bookingId" element={<BookingCheckoutPage />} />
             <Route path="payment-result" element={<PaymentResultPage />} />
             <Route path="reviews" element={<MyReviewsPage />} />

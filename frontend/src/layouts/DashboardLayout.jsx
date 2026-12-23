@@ -7,6 +7,7 @@ import { getInitials } from '../utils/pricing.js';
 
 const TITLE_MAP = {
   '/guest/bookings': 'My Bookings',
+  '/guest/my-bookings': 'My Bookings',
   '/guest/payment-result': 'Payment Summary',
   '/guest/reviews': 'My Reviews',
   '/guest/support': 'My Support Tickets',
