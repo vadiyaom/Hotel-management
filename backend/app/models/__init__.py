@@ -1,6 +1,7 @@
 from app.models.booking import Booking
 from app.models.coupon import Coupon
 from app.models.invoice import Invoice
+from app.models.password_reset import PasswordResetToken
 from app.models.payment import Payment
 from app.models.review import Review
 from app.models.room import Room, RoomType
@@ -17,4 +18,5 @@ __all__ = [
     "Coupon",
     "Review",
     "SupportTicket",
+    "PasswordResetToken",
 ]

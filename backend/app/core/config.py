@@ -40,6 +40,17 @@ class Settings(BaseSettings):
     HOTEL_EMAIL: str = "concierge@aureliagrand.in"
     HOTEL_PHONE: str = "+91 80 4123 9900"
 
+    # Password Reset & Optional SMTP Email Settings
+    FRONTEND_URL: str = "http://localhost:5173"
+    PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_USE_TLS: bool = True
+    EXPOSE_RESET_LINK_IN_DEV: bool = False
+
     @field_validator("DATABASE_URL")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

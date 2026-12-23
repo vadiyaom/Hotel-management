@@ -5,6 +5,14 @@ export const authApi = {
     const { data } = await client.post('/auth/login', credentials);
     return data;
   },
+  async forgotPassword(email) {
+    const { data } = await client.post('/auth/forgot-password', { email });
+    return data;
+  },
+  async resetPassword({ token, new_password }) {
+    const { data } = await client.post('/auth/reset-password', { token, new_password });
+    return data;
+  },
   async register(payload) {
     const { data } = await client.post('/auth/register', payload);
     return data;

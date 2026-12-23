@@ -1,8 +1,12 @@
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import List
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import AppException
 from app.core.security import (
@@ -12,15 +16,21 @@ from app.core.security import (
     require_role,
     verify_password,
 )
+from app.models.password_reset import PasswordResetToken
 from app.models.user import User
 from app.schemas.user import (
     AdminUserUpdate,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    MessageResponse,
+    ResetPasswordRequest,
     TokenResponse,
     UserLogin,
     UserRegister,
     UserResponse,
     UserUpdate,
 )
+from app.services.email_service import send_password_reset_email
 
 auth_router = APIRouter(prefix="/auth", tags=["Auth"])
 guests_router = APIRouter(prefix="/guests", tags=["Guests"])
@@ -61,6 +71,91 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
 
     token = create_access_token(user.id, user.role)
     return TokenResponse(access_token=token, user=user)
+
+
+def _hash_reset_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def _resolve_frontend_base(request: Request) -> str:
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if origin and origin in settings.cors_origins_list:
+        return origin
+    return settings.FRONTEND_URL.strip().rstrip("/")
+
+
+@auth_router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    generic_msg = "If an account exists for that email, a password reset link has been sent."
+    email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email, User.is_active.is_(True)).first()
+    if not user:
+        return ForgotPasswordResponse(message=generic_msg)
+
+    now = datetime.now(timezone.utc)
+    # Invalidate any previously issued unused tokens for this user
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id,
+        PasswordResetToken.used_at.is_(None),
+    ).update({PasswordResetToken.used_at: now}, synchronize_session=False)
+
+    raw_token = secrets.token_urlsafe(32)
+    expires_at = now + timedelta(minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(raw_token),
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+
+    reset_url = f"{_resolve_frontend_base(request)}/reset-password?token={raw_token}"
+    try:
+        send_password_reset_email(user.email, user.full_name, reset_url)
+    except Exception:
+        # Do not leak mail-transport errors or account existence to callers
+        pass
+
+    return ForgotPasswordResponse(
+        message=generic_msg,
+        dev_reset_url=reset_url if settings.EXPOSE_RESET_LINK_IN_DEV else None,
+    )
+
+
+@auth_router.post("/reset-password", response_model=MessageResponse)
+def reset_password(
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    token_hash = _hash_reset_token(payload.token.strip())
+    record = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == token_hash)
+        .first()
+    )
+    if not record or record.used_at is not None:
+        raise AppException(400, "Invalid or already used password reset link.", "INVALID_RESET_TOKEN")
+
+    now = datetime.now(timezone.utc)
+    expires_at = record.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < now:
+        raise AppException(400, "This password reset link has expired. Please request a new one.", "EXPIRED_RESET_TOKEN")
+
+    user = db.query(User).filter(User.id == record.user_id, User.is_active.is_(True)).first()
+    if not user:
+        raise AppException(400, "Invalid password reset request.", "INVALID_RESET_TOKEN")
+
+    user.password_hash = hash_password(payload.new_password)
+    record.used_at = now
+    db.commit()
+    return MessageResponse(message="Password has been reset successfully. You can now sign in.")
 
 
 @auth_router.get("/me", response_model=UserResponse)

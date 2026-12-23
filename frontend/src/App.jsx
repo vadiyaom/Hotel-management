@@ -12,6 +12,8 @@ import OffersPage from './pages/OffersPage.jsx';
 import ContactPage from './pages/ContactPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 
 // Guest Portal Pages
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
@@ -57,6 +59,8 @@ export default function App() {
           {/* Standalone Auth Pages */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* Public Pages */}
           <Route element={<PublicLayout />}>
