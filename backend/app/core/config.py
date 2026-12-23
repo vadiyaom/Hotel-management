@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     SMTP_USE_TLS: bool = True
     EXPOSE_RESET_LINK_IN_DEV: bool = False
 
+    # AI Concierge Chatbot (Google Gemini via google-genai SDK)
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+
     @field_validator("DATABASE_URL")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

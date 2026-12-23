@@ -1,4 +1,5 @@
 from app.models.booking import Booking
+from app.models.chat import ChatMessage, ChatSession
 from app.models.coupon import Coupon
 from app.models.invoice import Invoice
 from app.models.password_reset import PasswordResetToken
@@ -19,4 +20,6 @@ __all__ = [
     "Review",
     "SupportTicket",
     "PasswordResetToken",
+    "ChatSession",
+    "ChatMessage",
 ]

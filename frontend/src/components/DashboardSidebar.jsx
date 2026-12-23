@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import {
   BedDouble,
+  Bot,
   Building2,
   CalendarCheck2,
   ChevronLeft,
@@ -34,6 +35,7 @@ const STAFF_ADMIN_LINKS = [
   { to: '/admin/reviews', label: 'Reviews', icon: MessageSquareHeart },
   { to: '/admin/support', label: 'Support Inbox', icon: LifeBuoy },
   { to: '/admin/coupons', label: 'Coupons', icon: Tag, adminOnly: true },
+  { to: '/admin/chat-logs', label: 'AI Chat Logs', icon: Bot, adminOnly: true },
   { to: '/admin/users', label: 'Users & Staff', icon: Users, adminOnly: true },
 ];
 

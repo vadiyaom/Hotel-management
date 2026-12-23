@@ -4,6 +4,7 @@ from app.api.v1 import (
     analytics,
     auth,
     bookings,
+    chat,
     coupons,
     housekeeping,
     invoices,
@@ -27,3 +28,4 @@ api_router.include_router(coupons.router)
 api_router.include_router(reviews.router)
 api_router.include_router(support.router)
 api_router.include_router(analytics.router)
+api_router.include_router(chat.router)

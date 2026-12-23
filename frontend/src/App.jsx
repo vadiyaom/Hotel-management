@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import PublicLayout from './layouts/PublicLayout.jsx';
 import DashboardLayout from './layouts/DashboardLayout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+import AiChatbotWidget from './components/AiChatbotWidget.jsx';
 
 // Public Pages
 import LandingPage from './pages/LandingPage.jsx';
@@ -32,6 +33,7 @@ import ManageReviewsPage from './pages/ManageReviewsPage.jsx';
 import ManageSupportTicketsPage from './pages/ManageSupportTicketsPage.jsx';
 import HousekeepingPage from './pages/HousekeepingPage.jsx';
 import InvoicesPage from './pages/InvoicesPage.jsx';
+import ChatLogsPage from './pages/ChatLogsPage.jsx';
 import ManageUsersPage from './pages/ManageUsersPage.jsx';
 
 function NotFoundPage() {
@@ -115,6 +117,14 @@ export default function App() {
               }
             />
             <Route
+              path="chat-logs"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <ChatLogsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="users"
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
@@ -124,6 +134,7 @@ export default function App() {
             />
           </Route>
         </Routes>
+        <AiChatbotWidget />
       </BrowserRouter>
     </AuthProvider>
   );

@@ -20,6 +20,7 @@ const TITLE_MAP = {
   '/admin/coupons': 'Manage Coupons',
   '/admin/reviews': 'Review Moderation',
   '/admin/support': 'Support Tickets Inbox',
+  '/admin/chat-logs': 'AI Chat Logs',
   '/admin/users': 'Users & Staff',
 };
 
